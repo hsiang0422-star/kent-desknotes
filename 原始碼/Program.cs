@@ -2,7 +2,7 @@ namespace DeskNotes;
 
 internal static class Program
 {
-    public const string Name = "剛好記得";
+    public const string Name = "剛好桌面貼";
 
     [STAThread]
     static void Main(string[] args)

@@ -140,8 +140,8 @@ internal sealed class GoogleAuth(HttpClient http, GoogleSession session, Action<
             if (line.Length >= 2 && line[0] == "GET" && line[1].StartsWith("/?"))
                 foreach (var p in line[1][2..].Split('&')) { var kv = p.Split('=', 2); if (kv.Length == 2) args[kv[0]] = Uri.UnescapeDataString(kv[1].Replace('+', ' ')); }
             bool ok = args.GetValueOrDefault("state") == state && (args.ContainsKey("code") || args.ContainsKey("error"));
-            string msg = !ok ? "" : args.ContainsKey("code") ? "已取得授權，請回到「剛好記得」。這個分頁可以關閉了。" : "沒有取得授權，請回到「剛好記得」再試一次。";
-            var body = Encoding.UTF8.GetBytes($"<!DOCTYPE html><html lang=\"zh-Hant\"><meta charset=\"utf-8\"><title>剛好記得</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#ddeffa;color:#35506b;font:20px 'Microsoft JhengHei',sans-serif\"><p style=\"background:#fff;padding:36px 44px;border-radius:24px\">{msg}</p></body></html>");
+            string msg = !ok ? "" : args.ContainsKey("code") ? "已取得授權，請回到「剛好桌面貼」。這個分頁可以關閉了。" : "沒有取得授權，請回到「剛好桌面貼」再試一次。";
+            var body = Encoding.UTF8.GetBytes($"<!DOCTYPE html><html lang=\"zh-Hant\"><meta charset=\"utf-8\"><title>剛好桌面貼</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#ddeffa;color:#35506b;font:20px 'Microsoft JhengHei',sans-serif\"><p style=\"background:#fff;padding:36px 44px;border-radius:24px\">{msg}</p></body></html>");
             var head = Encoding.ASCII.GetBytes($"HTTP/1.1 {(ok ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
             await s.WriteAsync(head, limit.Token); await s.WriteAsync(body, limit.Token);
             return ok ? (args.GetValueOrDefault("code", ""), args.GetValueOrDefault("error", "")) : null;

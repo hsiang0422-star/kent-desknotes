@@ -14,7 +14,7 @@ internal sealed class MainForm : Form
     readonly Card _pillCard = new() { FillColor = Theme.Card, Radius = 40 };
     readonly PillButton _connect = new() { Text = "連結 Google", FillColor = Theme.Pink }, _demoButton = new() { Text = "試用範例", FillColor = Theme.Of(4) }, _toggle = new() { FillColor = Theme.Blue }, _pick = new() { Text = "選擇…", FillColor = Theme.Of(6) }, _barButton = new() { FillColor = Theme.Mint }, _memoButton = new() { Text = "＋ 便條", FillColor = Theme.Of(4) };
     readonly PillButton _add = new() { Text = "＋ 新增活動", FillColor = Theme.Mint }, _syncButton = new() { Text = "立即同步", FillColor = Theme.Of(1) }, _fold = new() { FillColor = Theme.Of(5) };
-    readonly Segmented _split = new("一天一張", "一個活動一張", "整週一張") { AccessibleName = "便利貼分法" }, _roll = new("今天起 7 天", "週一到週日") { AccessibleName = "日期範圍" };
+    readonly Segmented _split = new("一天一張", "一個活動一張", "整週一張") { AccessibleName = "便利貼分法" }, _roll = new("今天起 7 天", "週一到週日", "週日到週六") { AccessibleName = "日期範圍" };
     readonly Switch _pin = new() { Text = "最上層" };
     readonly Switch _startup = new() { Text = "開機自動啟動" };
     readonly NotifyIcon _tray = new() { Text = Program.Name };
@@ -25,7 +25,7 @@ internal sealed class MainForm : Form
 
     ICalendarService? _service; GoogleAuth? _auth; bool _demo;
     List<CalendarInfo> _cals = []; List<EventItem> _events = [];
-    DateTime _first = Week.First(DateTime.Today, true), _today = DateTime.Today, _lastSync, _lastTry;
+    DateTime _first = Week.First(DateTime.Today, 0), _today = DateTime.Today, _lastSync, _lastTry;
     bool _syncing, _again, _exiting, _dialog, _loading = true;
     int _version;                                  // 登入或登出後，丟棄還在路上的舊同步結果
 
@@ -50,8 +50,8 @@ internal sealed class MainForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new(960, 640); DoubleBuffered = true;
 
-        Put(this, Lbl(Program.Name, 16, FontStyle.Bold, Theme.Ink), 24, 14, 104, 40);
-        Put(this, Lbl("把行事曆和待辦貼在桌面上", 9.5f, FontStyle.Regular, Theme.Muted), 132, 18, 326, 36);
+        Put(this, Lbl(Program.Name, 16, FontStyle.Bold, Theme.Ink), 24, 14, 126, 40);
+        Put(this, Lbl("把行事曆和待辦貼在桌面上", 9.5f, FontStyle.Regular, Theme.Muted), 154, 18, 304, 36);
         var help = new PillButton { Text = "使用說明", FillColor = Theme.Of(5) }; Put(this, help, 590, 16, 114, 36);
         Put(this, _barButton, 468, 16, 114, 36); _barButton.Click += (_, _) => SetBar(!_cfg.Bar);
         Put(this, _pillCard, 716, 16, 220, 36); _pill.TextAlign = ContentAlignment.MiddleCenter; Put(_pillCard, _pill, 12, 2, 196, 31);
@@ -62,7 +62,7 @@ internal sealed class MainForm : Form
         Put(a, _agenda, 20, 54, 566, 328);
 
         var o = new Card(); Put(this, o, 20, 474, 600, 118);
-        Put(o, _split, 16, 14, 334, 36); Put(o, _roll, 364, 14, 220, 36);
+        Put(o, _split, 16, 14, 284, 36); Put(o, _roll, 308, 14, 276, 36);
         Put(o, Lbl("全部", 10, FontStyle.Regular, Theme.Muted), 20, 66, 40, 36);
         int x = 60;
         foreach (int z in new[] { 50, 100, 150 }) { var b = new PillButton { Text = z + "%", FillColor = Theme.Of(z / 50 + 1) }; b.Click += (_, _) => All(n => n.SetZoom(z), () => _cfg.DefaultZoom = z, n => n.Zoom = z); Put(o, b, x, 66, 66, 36); x += 72; }
@@ -95,9 +95,9 @@ internal sealed class MainForm : Form
         Put(this, foot, 26, 604, 908, 28);
         ResumeLayout(false); PerformLayout();
 
-        _split.Index = _cfg.Split; _roll.Index = _cfg.Rolling ? 0 : 1; _pin.Checked = _cfg.DefaultPin; Startup.Refresh(); _startup.Checked = Startup.Enabled; _loading = false;
+        _split.Index = _cfg.Split; _roll.Index = _cfg.Range; _pin.Checked = _cfg.DefaultPin; Startup.Refresh(); _startup.Checked = Startup.Enabled; _loading = false;
         _split.Changed += (_, _) => { _cfg.Split = _split.Index; _cfg.Save(); Render(); };
-        _roll.Changed += (_, _) => { _cfg.Rolling = _roll.Index == 0; _cfg.Save(); Render(); _ = SyncAsync(); };
+        _roll.Changed += (_, _) => { _cfg.Range = _roll.Index; _cfg.Save(); Render(); _ = SyncAsync(); };
         _pin.CheckedChanged += (_, _) => { if (!_loading) All(n => n.SetPin(_pin.Checked), () => _cfg.DefaultPin = _pin.Checked, n => n.Pin = _pin.Checked); };
         _startup.CheckedChanged += (_, _) =>
         {
@@ -271,7 +271,7 @@ internal sealed class MainForm : Form
             int version = _version; var service = _service; if (service == null) break;
             try
             {
-                var from = Week.First(DateTime.Today, _cfg.Rolling);
+                var from = Week.First(DateTime.Today, _cfg.Range);
                 var r = await service.SyncAsync(from, from.AddDays(7), [.. _cfg.HiddenCalendars]);
                 if (version != _version) { _again = true; continue; }
                 // 讀取失敗的行事曆，先保留上次的內容
@@ -318,7 +318,7 @@ internal sealed class MainForm : Form
 
     void Render()
     {
-        _first = Week.First(DateTime.Today, _cfg.Rolling);
+        _first = Week.First(DateTime.Today, _cfg.Range);
         var shown = _events.Where(e => !_cfg.HiddenCalendars.Contains(e.CalendarId)).ToList();
         var days = Enumerable.Range(0, 7).Select(i => _first.AddDays(i)).Select(d => (day: d, events: shown.Where(e => e.OnDay(d)).OrderByDescending(e => e.AllDay).ThenBy(e => e.Start).ThenBy(e => e.Title).ToList())).ToList();
         _range.Text = $"{_first:M/d}（{Week.Name(_first)}）到 {_first.AddDays(6):M/d}（{Week.Name(_first.AddDays(6))}）";
@@ -330,7 +330,7 @@ internal sealed class MainForm : Form
         {
             1 => [.. shown.Select(e => (e, d: e.Start.Date < _first ? _first : e.Start.Date)).Where(p => p.d < _first.AddDays(7)).OrderBy(p => p.d).ThenByDescending(p => p.e.AllDay).ThenBy(p => p.e.Start)
                 .Select(p => new NoteContent($"e:{p.e.CalendarId}/{p.e.Id}", $"e:{p.e.CalendarId}/{p.e.Id}", Name(p.d), p.d, (p.d - _first).Days + 1, [Row(p.e, p.d)]))],
-            2 => [new NoteContent("week", "week", $"{_first:M/d}–{_first.AddDays(6):M/d} 一週行事", DateTime.Today, 1, [.. days.Where(d => d.events.Count > 0).SelectMany(d => d.events.Select(e => Row(e, d.day)).Prepend(new NoteRow(Name(d.day), null, "", default)))])],
+            2 => [new NoteContent("week", "week", $"{_first:M/d}–{_first.AddDays(6):M/d}", DateTime.Today, 1, [.. days.Where(d => d.events.Count > 0).SelectMany(d => d.events.Select(e => Row(e, d.day)).Prepend(new NoteRow(Name(d.day), null, "", default)))])],
             _ => [.. days.Select((d, i) => new NoteContent("day:" + i, d.day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), Name(d.day), d.day, i + 1, [.. d.events.Select(e => Row(e, d.day))]))],
         };
         // 本機便條排在最後，沒有連結 Google 也會顯示

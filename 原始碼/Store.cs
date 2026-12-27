@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DeskNotes;
 
@@ -31,7 +32,9 @@ internal sealed class BarState
 internal sealed class Config
 {
     public int Split { get; set; }                                     // 0 一天一張、1 一個活動一張、2 整週一張
-    public bool Rolling { get; set; } = true;                          // 今天起 7 天，或週一到週日
+    public int Range { get; set; }                                     // 0 今天起 7 天、1 週一到週日、2 週日到週六
+    /// <summary>1.5 以前只有兩種範圍時的設定，讀進來就換成 Range。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Rolling { get; set; }
     public int DefaultZoom { get; set; } = 100;                        // 新出現的便利貼沿用「全部」的設定
     public bool DefaultPin { get; set; }
     public bool NotesVisible { get; set; } = true;
@@ -58,7 +61,7 @@ internal sealed class Config
         {
             var c = JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath))!;
             if (c.DefaultZoom is not (50 or 100 or 150)) c.DefaultZoom = 100;
-            c.Split = Math.Clamp(c.Split, 0, 2); c.HiddenCalendars ??= []; c.Notes ??= []; c.Show ??= []; c.BarAt ??= new();
+            c.Split = Math.Clamp(c.Split, 0, 2); if (c.Rolling == false) c.Range = 1; c.Rolling = null; c.Range = Math.Clamp(c.Range, 0, 2); c.HiddenCalendars ??= []; c.Notes ??= []; c.Show ??= []; c.BarAt ??= new();
             if (c.BarAt.X == null) c.BarAt.Side = Side.Left;      // 還沒移動過，一律用預設位置
             string old = DateTime.Today.AddDays(-7).ToString("yyyy-MM-dd");
             foreach (var k in c.Show.Keys.Where(k => k.Length == 10 && string.CompareOrdinal(k, old) < 0).ToArray()) c.Show.Remove(k);

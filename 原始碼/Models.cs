@@ -61,8 +61,8 @@ internal sealed class FriendlyException(string message, FriendlyException.Kind k
 
 internal static class Week
 {
-    /// <summary>rolling：今天起 7 天；否則為本週一到週日。</summary>
-    public static DateTime First(DateTime today, bool rolling) => rolling ? today.Date : today.Date.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+    /// <summary>這一段日期的第一天。range：0 今天起 7 天、1 週一到週日、2 週日到週六。</summary>
+    public static DateTime First(DateTime today, int range) => today.Date.AddDays(range switch { 1 => -(((int)today.DayOfWeek + 6) % 7), 2 => -(int)today.DayOfWeek, _ => 0 });
     public static string Name(DateTime d) => "日一二三四五六"[(int)d.DayOfWeek].ToString();
     public static string Relative(DateTime d, DateTime today) => (d.Date - today.Date).Days switch { 0 => "今天", 1 => "明天", 2 => "後天", _ => "週" + Name(d) };
 }

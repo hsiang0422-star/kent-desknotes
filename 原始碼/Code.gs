@@ -1,5 +1,5 @@
 /**
- * 剛好記得：Google 行事曆連線程式
+ * 剛好桌面貼：Google 行事曆連線程式
  * Made by 阿剛老師 https://kentxchang.blogspot.tw （創用 CC BY-NC-SA 3.0 台灣）
  *
  * 把全部內容貼到 Apps Script，部署成「網頁應用程式」：
@@ -9,7 +9,7 @@
 var VERSION = 1;
 
 function doGet() {
-  return ContentService.createTextOutput('連線程式已經部署成功。請複製這個網址，貼到「剛好記得」。');
+  return ContentService.createTextOutput('連線程式已經部署成功。請複製這個網址，貼到「剛好桌面貼」。');
 }
 
 function doPost(e) {

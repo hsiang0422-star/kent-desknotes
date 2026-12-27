@@ -32,7 +32,7 @@ internal sealed class FloatBar : Form
             var a = Screen.FromPoint(new(x, y)).WorkingArea;
             at.Side = new[] { (Side.Left, x - a.X), (Side.Top, y - a.Y), (Side.Right, a.Right - x), (Side.Bottom, a.Bottom - y) }.MinBy(d => d.Item2).Item1;
         }
-        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; TopMost = true; Text = "剛好記得小工具";
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; TopMost = true; Text = "剛好桌面貼小工具";
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
     protected override bool ShowWithoutActivation => true;
