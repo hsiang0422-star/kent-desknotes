@@ -1,0 +1,76 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:DeskNotes"
+             x:Class="DeskNotes.App" x:ClassModifier="internal" Name="剛好桌面貼" RequestedThemeVariant="Light">
+  <Application.Resources>
+    <ControlTheme x:Key="{x:Type l:PillButton}" TargetType="l:PillButton">
+      <Setter Property="Background" Value="{DynamicResource Fill}" />
+      <Setter Property="Foreground" Value="#35506B" />
+      <Setter Property="FontSize" Value="13.3" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="back" Background="{TemplateBinding Background}" CornerRadius="100" BorderThickness="2" BorderBrush="Transparent">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover"><Setter Property="Background" Value="{DynamicResource Hot}" /></Style>
+      <Style Selector="^:pressed"><Setter Property="Background" Value="{DynamicResource Down}" /></Style>
+      <Style Selector="^:focus-visible /template/ Border#back"><Setter Property="BorderBrush" Value="#2F7FB0" /></Style>
+      <Style Selector="^:disabled"><Setter Property="Background" Value="#E2EAF0" /><Setter Property="Foreground" Value="#788A98" /></Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type l:LinkButton}" TargetType="l:LinkButton">
+      <Setter Property="Foreground" Value="#2F7FB0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="back" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="4">
+            <TextBlock Text="{TemplateBinding Content}" FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover"><Setter Property="Foreground" Value="#A83A5C" /></Style>
+      <Style Selector="^:focus-visible /template/ Border#back"><Setter Property="BorderBrush" Value="#2F7FB0" /></Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type l:Switch}" TargetType="l:Switch" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#2F7FB0" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <!-- 圓角輸入框 -->
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Padding" Value="13,6" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Foreground" Value="#35506B" />
+      <Setter Property="Background" Value="#EEF7FD" />
+      <Setter Property="BorderBrush" Value="#C3E0F2" />
+      <Setter Property="CaretBrush" Value="#35506B" />
+      <Setter Property="SelectionBrush" Value="#9FD3F2" />
+      <Setter Property="SelectionForegroundBrush" Value="#35506B" />
+    </Style>
+    <Style Selector="TextBox /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#EEF7FD" /><Setter Property="BorderBrush" Value="#C3E0F2" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#EEF7FD" /><Setter Property="BorderBrush" Value="#9FD3F2" /></Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#EEF7FD" /><Setter Property="BorderBrush" Value="#2F7FB0" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <!-- 直接寫在便條上的輸入框 -->
+    <Style Selector="TextBox.paper"><Setter Property="CornerRadius" Value="0" /><Setter Property="Padding" Value="0" /><Setter Property="Background" Value="White" /><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="TextBox.paper /template/ Border#PART_BorderElement"><Setter Property="Background" Value="White" /><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="TextBox.paper:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="White" /></Style>
+    <Style Selector="TextBox.paper:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="White" /><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="TextBox.wide"><Setter Property="Background" Value="#FFFCF3" /></Style>
+    <Style Selector="TextBox.wide /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#FFFCF3" /></Style>
+    <Style Selector="TextBox.wide:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#FFFCF3" /></Style>
+    <Style Selector="TextBox.wide:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="#FFFCF3" /></Style>
+    <Style Selector="ComboBox"><Setter Property="CornerRadius" Value="17" /><Setter Property="Background" Value="#EEF7FD" /><Setter Property="BorderBrush" Value="#C3E0F2" /><Setter Property="FontSize" Value="14" /><Setter Property="MinHeight" Value="0" /></Style>
+    <Style Selector="MenuItem"><Setter Property="FontSize" Value="13" /></Style>
+    <Style Selector="ContextMenu"><Setter Property="FontFamily" Value="PingFang TC, Heiti TC, Noto Sans CJK TC" /></Style>
+    <Style Selector="ToolTip"><Setter Property="FontFamily" Value="PingFang TC, Heiti TC, Noto Sans CJK TC" /><Setter Property="FontSize" Value="12" /></Style>
+  </Application.Styles>
+</Application>

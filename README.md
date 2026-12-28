@@ -40,7 +40,7 @@
 
 | 項目 | 需要 |
 |---|---|
-| 電腦 | Windows 10 或 11（64 位元），不需要系統管理員權限，也不用安裝 |
+| 電腦 | Windows 10 或 11（64 位元），不需要系統管理員權限，也不用安裝。使用 Mac 的老師請看 [Mac 版](https://github.com/kentxchang-goedutw/kent-desknotes/tree/main/%E5%89%9B%E5%A5%BD%E6%A1%8C%E9%9D%A2%E8%B2%BC_Mac%E7%89%88) |
 | 帳號 | Google 帳號。學校帳號可能受管理員限制，可以改用個人帳號 |
 | 費用 | 免費，不需要綁定信用卡 |
 | 第一次使用 | 用自己的 Google 帳號設定一次，程式內有逐步引導 |
