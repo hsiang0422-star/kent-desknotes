@@ -23,7 +23,7 @@ internal sealed partial class MainForm : Form
     readonly List<Memo> _memos = MemoStore.Load();
     HelpForm? _help;
 
-    ICalendarService? _service; GoogleAuth? _auth; bool _demo;
+    ICalendarService? _service; bool _demo;
     List<CalendarInfo> _cals = []; List<EventItem> _events = [];
     DateTime _first = Week.First(DateTime.Today, 0), _today = DateTime.Today, _lastSync, _lastTry;
     bool _syncing, _again, _exiting, _dialog, _loading = true;
@@ -245,7 +245,7 @@ internal sealed partial class MainForm : Form
         _agenda.Edit += EditEvent; _agenda.Add += AddEvent;
         _add.Click += (_, _) => AddEvent(DateTime.Today);
         _syncButton.Click += (_, _) => _ = SyncAsync();
-        _connect.Click += (_, _) => { if (Linked) Logout(); else Connect(); };
+        _connect.Click += (_, _) => { if (Linked) ManageAccounts(); else Connect(); };
         _demoButton.Click += (_, _) => { if (_demo) StopService(); else if (Linked) Connect(); else StartDemo(); };
         _calList.Toggle += id => { if (!_cfg.HiddenCalendars.Remove(id)) _cfg.HiddenCalendars.Add(id); _cfg.Save(); Render(); _ = SyncAsync(); };
 
@@ -325,11 +325,12 @@ internal sealed partial class MainForm : Form
 
     void Begin()
     {
+        _accounts.Load(_cfg);
         if (_demoStart) StartDemo();
         else if (HasSession)
         {
             if (Config.LoadSecret<Cache>("cache.dat") is { } c) { _cals = c.Calendars; _events = c.Events; _lastSync = c.Saved; }
-            if (Config.LoadSecret<GasSession>("gas.dat") is { } gas) StartGas(gas); else StartGoogle(Config.LoadSecret<GoogleSession>("google.dat")!);
+            if (_accounts.Items.Count > 0) StartAccounts();
         }
         else Render();
         _timer.Start();
@@ -339,56 +340,14 @@ internal sealed partial class MainForm : Form
 
     // ── 連線 ─────────────────────────────
 
-    void Connect()
-    {
-        if (_dialog) return;
-        _dialog = true;
-        try
-        {
-            using var f = new SetupForm(Http, Config.LoadSecret<GasSession>("gas.dat"), Config.LoadSecret<ClientInfo>("client.dat"), _auth != null);
-            if (f.ShowDialog(this) != DialogResult.OK) return;
-            try
-            {
-                // 兩種方式同時只用一種
-                if (f.Gas != null) { Config.SaveSecret("gas.dat", f.Gas); Config.DeleteSecret("google.dat"); }
-                else { Config.SaveSecret("google.dat", f.Google); Config.DeleteSecret("gas.dat"); }
-            }
-            catch (Exception e) { MessageBox.Show(this, "無法保存連線資料，下次開啟時要重新連結。\n" + e.Message, Text); }
-            StopService(); if (f.Gas != null) StartGas(f.Gas); else StartGoogle(f.Google!);
-        }
-        finally { _dialog = false; }
-    }
-
-    void StartGas(GasSession s) => Start(new GasCalendar(Http, s.Url));
-
-    void StartGoogle(GoogleSession s)
-    {
-        _auth = new GoogleAuth(Http, s, n => { try { Config.SaveSecret("google.dat", n); } catch { } });
-        Start(new GoogleCalendar(Http, _auth));
-    }
-
     void Start(ICalendarService service) { _demo = false; _service = service; _version++; Render(); _ = SyncAsync(); }
-
-    /// <summary>有沒有保存過連線。</summary>
-    static bool HasSession => Config.LoadSecret<GasSession>("gas.dat") != null || Config.LoadSecret<GoogleSession>("google.dat") != null;
-
+    bool HasSession => _accounts.Items.Count > 0;
     void StartDemo() { StopService(); _demo = true; _service = new DemoCalendar(DateTime.Today); _version++; Render(); _ = SyncAsync(); }
-
     void StopService()
     {
-        _service = null; _auth = null; _demo = false; _version++; _cals = []; _events = []; _lastSync = default; _notice = "";
+        _service = null; _demo = false; _version++; _cals = []; _events = []; _lastSync = default; _notice = "";
         Render();
     }
-
-    void Logout()
-    {
-        string more = _auth != null ? "同時會撤銷 Google 的授權。" : "如果網址曾經外流，請到 Apps Script 的「部署」→「管理部署作業」，把部署作業封存，網址就會失效。";
-        if (_dialog || MessageBox.Show(this, "要中斷連結，並刪除這台電腦上的連線資料和活動快取嗎？\nGoogle 行事曆裡的活動不會受影響。\n\n" + more, Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-        var auth = _auth;
-        foreach (var f in new[] { "gas.dat", "google.dat", "cache.dat" }) Config.DeleteSecret(f);
-        StopService(); _ = auth?.RevokeAsync();
-    }
-
     string _notice = "";
 
     async Task SyncAsync()
@@ -407,7 +366,7 @@ internal sealed partial class MainForm : Form
                 if (version != _version) { _again = true; continue; }
                 // 讀取失敗的行事曆，先保留上次的內容
                 _cals = r.Calendars; _events = [.. r.Events, .. _events.Where(e => r.Failed.Contains(e.CalendarId))]; _lastSync = DateTime.Now;
-                _notice = r.Failed.Count > 0 ? "這些行事曆沒有更新：" + string.Join("、", _cals.Where(c => r.Failed.Contains(c.Id)).Select(c => c.Name)) : "";
+                _notice = string.Join("\n", (r.Errors ?? []).Concat(r.Failed.Count > 0 ? ["這些行事曆沒有更新：" + string.Join("、", _cals.Where(c => r.Failed.Contains(c.Id)).Select(c => c.Name))] : []));
                 if (!_demo) try { Config.SaveSecret("cache.dat", new Cache(_lastSync, _cals, _events)); } catch { }
                 Render();
             }
@@ -437,7 +396,7 @@ internal sealed partial class MainForm : Form
         _dialog = true;
         try
         {
-            using var f = new EventForm(e, isNew, _cals, (n, series) => isNew ? service.AddAsync(n) : service.UpdateAsync(e, n, series), series => service.DeleteAsync(e, series), service.SilentGuests);
+            using var f = new EventForm(e, isNew, _cals, (n, series) => isNew ? service.AddAsync(n) : service.UpdateAsync(e, n, series), series => service.DeleteAsync(e, series), service is MultiGoogleCalendar multi ? multi.SilentGuestsFor(e.CalendarId) : service.SilentGuests);
             if (f.ShowDialog() == DialogResult.OK) _ = SyncAsync();
         }
         finally { _dialog = false; }
@@ -451,6 +410,12 @@ internal sealed partial class MainForm : Form
     {
         _first = Week.First(DateTime.Today, _cfg.Range);
         var shown = _events.Where(e => !_cfg.HiddenCalendars.Contains(e.CalendarId)).ToList();
+        if (_service is MultiGoogleCalendar)
+        {
+            // The same shared calendar can appear under more than one account.
+            shown = [.. shown.GroupBy(e => (MultiGoogleCalendar.CalendarId(e.CalendarId), e.Id))
+                .Select(g => g.OrderByDescending(e => _cals.Any(c => c.Id == e.CalendarId && c.CanWrite)).First())];
+        }
         var days = Enumerable.Range(0, 7).Select(i => _first.AddDays(i)).Select(d => (day: d, events: shown.Where(e => e.OnDay(d)).OrderByDescending(e => e.AllDay).ThenBy(e => e.Start).ThenBy(e => e.Title).ToList())).ToList();
         _range.Text = $"{_first:M/d}（{Week.Name(_first)}）到 {_first.AddDays(6):M/d}（{Week.Name(_first.AddDays(6))}）";
         _agenda.SetData(days, ColorOf); _calList.SetData(_cals, _cfg.HiddenCalendars);
@@ -683,9 +648,9 @@ internal sealed partial class MainForm : Form
         bool on = _service != null;
         _pill.Text = _demo ? "範例模式" : _syncing ? "同步中…" : !on ? "尚未連結" : _notice != "" ? "需要留意" : "已連結";
         _pillCard.FillColor = !on ? Theme.Card : _demo ? Theme.Of(4) : _notice != "" ? Theme.Pink : Theme.Mint; _pillCard.Invalidate();
-        _account.Text = _demo ? "這是範例資料，可以隨意新增和刪除，關閉後不會保留。" : !on ? "連結後，活動會顯示成桌面上的便利貼。" : _cals.FirstOrDefault(c => c.Primary)?.Id ?? "Google 帳號";
-        _connect.Text = Linked ? "中斷連結" : "連結 Google"; _connect.FillColor = Linked ? Theme.Soft : Theme.Pink; _connect.Invalidate();
-        _demoButton.Text = _demo ? "結束試用" : Linked ? "重新連結" : "試用範例";
+        _account.Text = _demo ? "這是範例資料，可以隨意新增和刪除，關閉後不會保留。" : !on ? "連結後，活動會顯示成桌面上的便利貼。" : $"已連結 {_accounts.Items.Count} 個 Google 帳號";
+        _connect.Text = Linked ? "管理帳號" : "連結 Google"; _connect.FillColor = Linked ? Theme.Soft : Theme.Pink; _connect.Invalidate();
+        _demoButton.Text = _demo ? "結束試用" : Linked ? "新增帳號" : "試用範例";
         _toggle.Text = NotesShown ? "隱藏便利貼" : "顯示便利貼"; _toggle.Enabled = _pick.Enabled = _want.Count > 0;
         _barButton.Text = _cfg.Bar ? "關閉小工具" : "開啟小工具";
         _bar?.SetState(on, _want.Count > 0, NotesShown, AllFolded, _syncing, _notice != "");

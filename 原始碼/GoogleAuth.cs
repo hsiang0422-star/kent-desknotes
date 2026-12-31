@@ -98,7 +98,7 @@ internal sealed class GoogleAuth(HttpClient http, GoogleSession session, Action<
             {
                 ["client_id"] = client.Id, ["redirect_uri"] = redirect, ["response_type"] = "code", ["scope"] = string.Join(' ', Scopes),
                 ["code_challenge"] = B64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))), ["code_challenge_method"] = "S256",
-                ["state"] = state, ["access_type"] = "offline", ["prompt"] = "consent",
+                ["state"] = state, ["access_type"] = "offline", ["prompt"] = "select_account consent",
             };
             openBrowser(AuthUrl + "?" + string.Join('&', q.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")));
             while (true)

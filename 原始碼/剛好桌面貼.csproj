@@ -9,7 +9,7 @@
     <RootNamespace>DeskNotes</RootNamespace>
     <AssemblyName>剛好桌面貼</AssemblyName>
     <Product>剛好桌面貼</Product>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <ApplicationIcon>assets/app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

@@ -36,7 +36,7 @@ internal sealed record EventItem
 }
 
 /// <summary>Failed 是這次讀不到活動的行事曆 ID。</summary>
-internal sealed record SyncResult(List<CalendarInfo> Calendars, List<EventItem> Events, List<string> Failed);
+internal sealed record SyncResult(List<CalendarInfo> Calendars, List<EventItem> Events, List<string> Failed, List<string>? Errors = null);
 
 internal interface ICalendarService
 {

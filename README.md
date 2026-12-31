@@ -1,3 +1,5 @@
+> **多帳號版 v1.8.0** 已支援新增、個別開關及管理 Google 帳號。請參閱 [多帳號使用說明](多帳號使用說明.md)。
+
 > **Windows / Mac 更新版**：請從 [GitHub Releases](https://github.com/hsiang0422-star/kent-desknotes/releases) 下載最新安裝檔。主目錄與 Mac 資料夾內原有的壓縮檔為舊版。功能與設定搬移方式請見 [跨平台安裝與設定](跨平台安裝與設定.md)。
 # 剛好桌面貼
 

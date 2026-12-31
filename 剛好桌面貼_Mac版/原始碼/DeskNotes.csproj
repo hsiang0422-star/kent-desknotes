@@ -7,7 +7,7 @@
     <RootNamespace>DeskNotes</RootNamespace>
     <AssemblyName>DeskNotes</AssemblyName>
     <Product>剛好桌面貼</Product>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

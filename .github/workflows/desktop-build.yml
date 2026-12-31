@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Test account routing
+        run: dotnet run --project tests/AccountRouting/AccountRouting.csproj
       - name: Build Windows app
         shell: pwsh
         run: |
