@@ -10,6 +10,10 @@ internal abstract class DeskNote : Form
     protected NoteContent _content;
     protected int _scroll, _full, _view;
     Point _grab; bool _drag, _moved;
+    [Flags] enum Edge { None = 0, Left = 1, Right = 2, Top = 4, Bottom = 8 }
+    Edge _sizing;
+    Point _sizeStart;
+    Rectangle _sizeBounds;
     protected string _hot = ""; string _pressed = "";
     protected readonly List<(Rectangle r, string id)> _hits = [];
     readonly ToolTip _tip = new();
@@ -45,6 +49,7 @@ internal abstract class DeskNote : Form
     // ── 每一種便利貼自己的部分 ─────────────────────
 
     protected virtual int WidthUnits => 280;
+    protected virtual bool CanResize => false;
     protected virtual int MaxView => 280;
     protected virtual int MinView => 84;
     protected virtual Color Paper => Mix(Fill, Color.White, .3f);
@@ -79,7 +84,9 @@ internal abstract class DeskNote : Form
     {
         if (!IsHandleCreated) return;
         using (var g = CreateGraphics()) _full = Body(g, false);
-        _view = Math.Clamp(_full, S(MinView), S(MaxView));
+        _view = CanResize && _state.CustomViewHeight is int height
+            ? S(Math.Clamp(height, MinView, 2000))
+            : Math.Clamp(_full, S(MinView), S(MaxView));
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _full - _view));
         Size = new(S(WidthUnits), HeaderH + (_state.Folded ? 0 : _view));
         if (_dwmRound && Rounded) Region = null; else { using var p = Outline(); var old = Region; Region = new Region(p); old?.Dispose(); }
@@ -93,6 +100,12 @@ internal abstract class DeskNote : Form
         if (!_state.Folded)
         {
             Body(g, true);
+            if (CanResize)
+            {
+                using var grip = new Pen(Theme.Shade(Fill, .75), Math.Max(1, DeviceDpi / 96f));
+                for (int i = 1; i <= 3; i++)
+                    g.DrawLine(grip, Width - S(5 + i * 4), Height - S(4), Width - S(4), Height - S(5 + i * 4));
+            }
             if (_full > _view)
             {
                 float t = _view * (float)_view / _full;
@@ -139,25 +152,80 @@ internal abstract class DeskNote : Form
     }
 
     protected string Hit(Point p) => _hits.LastOrDefault(h => h.r.Contains(p)).id ?? "";
+    Edge EdgeAt(Point p)
+    {
+        if (!CanResize || _state.Folded) return Edge.None;
+        int margin = Math.Max(6, 7 * DeviceDpi / 96);
+        Edge edge = Edge.None;
+        if (p.X < margin) edge |= Edge.Left;
+        else if (p.X >= Width - margin) edge |= Edge.Right;
+        if (p.Y < margin) edge |= Edge.Top;
+        else if (p.Y >= Height - margin) edge |= Edge.Bottom;
+        return edge;
+    }
+    static Cursor EdgeCursor(Edge edge) => edge switch
+    {
+        Edge.Left or Edge.Right => Cursors.SizeWE,
+        Edge.Top or Edge.Bottom => Cursors.SizeNS,
+        (Edge.Left | Edge.Top) or (Edge.Right | Edge.Bottom) => Cursors.SizeNWSE,
+        (Edge.Right | Edge.Top) or (Edge.Left | Edge.Bottom) => Cursors.SizeNESW,
+        _ => Cursors.SizeAll
+    };
+    void ResizeFromEdge()
+    {
+        var delta = new Size(Cursor.Position.X - _sizeStart.X, Cursor.Position.Y - _sizeStart.Y);
+        var area = Screen.FromRectangle(_sizeBounds).WorkingArea;
+        int minW = S(220), minH = HeaderH + S(MinView);
+        int w = _sizeBounds.Width + (_sizing.HasFlag(Edge.Right) ? delta.Width : _sizing.HasFlag(Edge.Left) ? -delta.Width : 0);
+        int h = _sizeBounds.Height + (_sizing.HasFlag(Edge.Bottom) ? delta.Height : _sizing.HasFlag(Edge.Top) ? -delta.Height : 0);
+        w = Math.Clamp(w, minW, Math.Max(minW, Math.Min(S(2000), area.Width)));
+        h = Math.Clamp(h, minH, Math.Max(minH, Math.Min(HeaderH + S(2000), area.Height)));
+        _state.CustomWidth = (int)Math.Round(w / K);
+        _state.CustomViewHeight = (int)Math.Round((h - HeaderH) / K);
+        Relayout();
+        Location = new(_sizing.HasFlag(Edge.Left) ? _sizeBounds.Right - Width : _sizeBounds.Left,
+            _sizing.HasFlag(Edge.Top) ? _sizeBounds.Bottom - Height : _sizeBounds.Top);
+    }
+    void FinishResize()
+    {
+        _sizing = Edge.None;
+        KeepVisible();
+        SavePosition();
+    }
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (_sizing != Edge.None) { ResizeFromEdge(); return; }
         if (_drag)
         {
             var d = new Size(e.X - _grab.X, e.Y - _grab.Y);
             if (!_moved && Math.Abs(d.Width) + Math.Abs(d.Height) < 5) return;
             _moved = true; Location += d; return;
         }
+        var edge = EdgeAt(e.Location);
+        if (edge != Edge.None) { Cursor = EdgeCursor(edge); return; }
         string h = Hit(e.Location);
         if (h == _hot) return;
         _hot = h; Cursor = h == "" ? Cursors.SizeAll : Cursors.Hand; Invalidate();
         _tip.SetToolTip(this, h switch { "pin" => _state.Pin ? "取消最上層顯示" : "固定在最上層", "fold" => _state.Folded ? "展開" : "收合", "zoom" => "切換大小：50%、100%、150%", "hide" => "不顯示這一張。要恢復時，在主畫面或小工具按「選擇」", "" => "", _ => TipOf(h) });
     }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (_hot != "") { _hot = ""; Invalidate(); } }
-    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { _drag = true; _moved = false; _grab = e.Location; _pressed = Hit(e.Location); } }
-    protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (!Capture) _drag = false; }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        var edge = EdgeAt(e.Location);
+        if (edge != Edge.None) { _sizing = edge; _sizeStart = Cursor.Position; _sizeBounds = Bounds; Capture = true; return; }
+        _drag = true; _moved = false; _grab = e.Location; _pressed = Hit(e.Location);
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!Capture) { _drag = false; if (_sizing != Edge.None) FinishResize(); }
+    }
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (_sizing != Edge.None) { FinishResize(); Capture = false; base.OnMouseUp(e); return; }
         bool click = _drag && !_moved, moved = _drag && _moved;
         _drag = false;
         base.OnMouseUp(e);
@@ -203,6 +271,11 @@ internal abstract class DeskNote : Form
         m.Items.Add(new ToolStripSeparator());
         Item("固定在最上層", () => { SetPin(!_state.Pin); StateChanged?.Invoke(); }, _state.Pin);
         Item("收合", () => { SetFolded(!_state.Folded); StateChanged?.Invoke(); }, _state.Folded);
+        if (CanResize) Item("還原自訂框架大小", () =>
+        {
+            _state.CustomWidth = _state.CustomViewHeight = null;
+            Relayout(); KeepVisible(); StateChanged?.Invoke();
+        }, false);
         foreach (int z in new[] { 50, 100, 150 }) Item($"大小 {z}%", () => { SetZoom(z); StateChanged?.Invoke(); }, _state.Zoom == z);
         var colors = new ToolStripMenuItem("顏色");
         string[] names = ["自動", "天空藍", "草莓粉", "薄荷綠", "檸檬黃", "薰衣草紫", "蜜桃橘", "湖水綠", "玫瑰紫", "抹茶綠"];

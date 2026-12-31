@@ -11,7 +11,7 @@ internal sealed class NoteForm(NoteContent content, NoteState state) : DeskNote(
     public event Action<EventItem>? EditEvent;
     public event Action<DateTime>? AddEvent;
 
-    protected override int WidthUnits => _content.Key == "week" ? 300 : 280;
+    protected override int WidthUnits => _content.Key == "week" ? Math.Clamp(_state.CustomWidth ?? 300, 220, 2000) : 280;
     protected override int MaxView => _content.Key == "week" ? 460 : 280;
     protected override int MinView => _content.Rows.Count == 1 ? 60 : 84;
     // 50% 或收合時只留三個按鈕，其餘用右鍵選單

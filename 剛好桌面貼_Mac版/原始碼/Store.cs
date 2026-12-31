@@ -12,6 +12,8 @@ internal sealed class NoteState
     public bool Placed { get; set; }          // 使用者自己拖曳過；沒有的話由程式排列
     public bool Pin { get; set; }
     public bool Folded { get; set; }
+    public int? CustomWidth { get; set; }
+    public int? CustomViewHeight { get; set; }
     public int Zoom { get; set; } = 100;
     public int Color { get; set; }            // 0 = 自動
 }
@@ -40,6 +42,7 @@ internal sealed class Config
     public bool HideEmpty { get; set; } = true;                        // 沒有活動的日子預設不顯示
     /// <summary>個別指定要不要顯示。日期用 yyyy-MM-dd，所以隱藏某一天不會影響隔天的便利貼。</summary>
     public Dictionary<string, bool> Show { get; set; } = [];
+    public bool CalendarExpanded { get; set; }
     public bool Bar { get; set; } = true;                              // 顯示浮動小工具
     public BarState BarAt { get; set; } = new();
     public bool TrayHintShown { get; set; }

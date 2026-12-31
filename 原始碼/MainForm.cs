@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace DeskNotes;
 
-internal sealed class MainForm : Form
+internal sealed partial class MainForm : Form
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
@@ -47,30 +47,53 @@ internal sealed class MainForm : Form
         AutoScaleDimensions = new(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
         Text = Program.Name; Font = new Font(Theme.Font, 10); BackColor = Theme.Back; ForeColor = Theme.Ink;
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new(960, 640); DoubleBuffered = true;
+        FormBorderStyle = FormBorderStyle.Sizable; MaximizeBox = true; StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new(480, 420); ClientSize = new(1080, 690); DoubleBuffered = true;
 
-        Put(this, Lbl(Program.Name, 16, FontStyle.Bold, Theme.Ink), 24, 14, 126, 40);
-        Put(this, Lbl("把行事曆和待辦貼在桌面上", 9.5f, FontStyle.Regular, Theme.Muted), 154, 18, 304, 36);
+        var appTitle = Lbl(Program.Name, 16, FontStyle.Bold, Theme.Ink);
+        var subtitle = Lbl("把行事曆和待辦貼在桌面上", 9.5f, FontStyle.Regular, Theme.Muted);
+        Put(this, appTitle, 24, 14, 126, 40);
+        Put(this, subtitle, 154, 18, 304, 36);
         var help = new PillButton { Text = "使用說明", FillColor = Theme.Of(5) }; Put(this, help, 590, 16, 114, 36);
         Put(this, _barButton, 468, 16, 114, 36); _barButton.Click += (_, _) => SetBar(!_cfg.Bar);
         Put(this, _pillCard, 716, 16, 220, 36); _pill.TextAlign = ContentAlignment.MiddleCenter; Put(_pillCard, _pill, 12, 2, 196, 31);
 
-        var a = new Card(); Put(this, a, 20, 64, 600, 396);
-        Put(a, Lbl("最近一週", 12, FontStyle.Bold, Theme.Ink), 20, 10, 84, 34); Put(a, _range, 106, 11, 200, 34);
-        Put(a, _syncButton, 354, 10, 100, 34); Put(a, _add, 460, 10, 122, 34);
-        Put(a, _agenda, 20, 54, 566, 328);
+        var a = new Card(); Put(this, a, 20, 64, 744, 396);
+        var weekTitle = Lbl("最近一週", 12, FontStyle.Bold, Theme.Ink);
+        Put(a, weekTitle, 20, 10, 84, 34); Put(a, _range, 106, 11, 200, 34);
+        Put(a, _syncButton, 498, 10, 100, 34); Put(a, _add, 604, 10, 122, 34);
+        Put(a, _agenda, 20, 54, 710, 328);
 
         var o = new Card(); Put(this, o, 20, 474, 600, 118);
         Put(o, _split, 16, 14, 284, 36); Put(o, _roll, 308, 14, 276, 36);
-        Put(o, Lbl("全部", 10, FontStyle.Regular, Theme.Muted), 20, 66, 40, 36);
+        var allLabel = Lbl("全部", 10, FontStyle.Regular, Theme.Muted);
+        Put(o, allLabel, 20, 66, 40, 36);
+        List<PillButton> zoomButtons = [];
         int x = 60;
-        foreach (int z in new[] { 50, 100, 150 }) { var b = new PillButton { Text = z + "%", FillColor = Theme.Of(z / 50 + 1) }; b.Click += (_, _) => All(n => n.SetZoom(z), () => _cfg.DefaultZoom = z, n => n.Zoom = z); Put(o, b, x, 66, 66, 36); x += 72; }
+        foreach (int z in new[] { 50, 100, 150 }) { var b = new PillButton { Text = z + "%", FillColor = Theme.Of(z / 50 + 1) }; zoomButtons.Add(b); b.Click += (_, _) => All(n => n.SetZoom(z), () => _cfg.DefaultZoom = z, n => n.Zoom = z); Put(o, b, x, 66, 66, 36); x += 72; }
         Put(o, _pin, 286, 66, 100, 36); Put(o, _fold, 392, 66, 92, 36);
         var tidy = new PillButton { Text = "排列整齊", FillColor = Theme.Of(6) }; Put(o, tidy, 490, 66, 94, 36);
 
-        var r = new Card(); Put(this, r, 636, 64, 304, 396);
-        Put(r, Lbl("Google 行事曆", 12, FontStyle.Bold, Theme.Ink), 20, 10, 200, 34);
+        var transfer = new PillButton { Text = "設定匯入／匯出", FillColor = Theme.Of(6) };
+        Put(o, transfer, 0, 0, 132, 36); transfer.Click += (_, _) => SettingsMenu(transfer);
+
+        var calendarPopup = new Form
+        {
+            Text = "Google 行事曆設定",
+            Font = new Font(Theme.Font, 10),
+            BackColor = Theme.Back,
+            FormBorderStyle = FormBorderStyle.FixedToolWindow,
+            StartPosition = FormStartPosition.Manual,
+            ShowInTaskbar = false,
+            AutoScaleDimensions = new(96, 96),
+            AutoScaleMode = AutoScaleMode.Dpi,
+            ClientSize = new(320, 412)
+        };
+        var r = new Card(); Put(calendarPopup, r, 8, 8, 304, 396);
+        var calendarTitle = Lbl("Google 行事曆", 12, FontStyle.Bold, Theme.Ink);
+        Put(r, calendarTitle, 20, 10, 200, 34);
+        var calendarFold = new PillButton { FillColor = Theme.Mint, AccessibleName = "展開或收合 Google 行事曆設定" };
+        Put(r, calendarFold, 238, 10, 56, 34);
         _account.AutoEllipsis = true; Put(r, _account, 20, 44, 264, 40);
         Put(r, _connect, 20, 90, 130, 38); Put(r, _demoButton, 156, 90, 128, 38);
         Put(r, new Panel { BackColor = Theme.Line }, 20, 142, 264, 1);
@@ -78,8 +101,40 @@ internal sealed class MainForm : Form
         Put(r, _calList, 16, 182, 276, 154);
         Put(r, new Panel { BackColor = Theme.Line }, 20, 344, 264, 1); Put(r, _startup, 20, 350, 264, 36);
 
+        var calendarOpen = new PillButton { FillColor = Theme.Mint, Font = new Font(Theme.Font, 11, FontStyle.Bold) };
+        Put(this, calendarOpen, 20, 604, 920, 38);
+        void UpdateCalendarButton()
+        {
+            calendarOpen.Text = calendarPopup.Visible ? "Google 行事曆　收起浮動視窗" : "Google 行事曆　開啟設定";
+            calendarOpen.Invalidate();
+        }
+        void ShowCalendarPopup()
+        {
+            if (calendarPopup.Visible) { calendarPopup.Activate(); return; }
+            var anchor = calendarOpen.PointToScreen(new Point(0, 0));
+            var area = Screen.FromPoint(anchor).WorkingArea;
+            int left = Math.Clamp(anchor.X, area.Left, Math.Max(area.Left, area.Right - calendarPopup.Width));
+            int top = Math.Clamp(anchor.Y - calendarPopup.Height - 6, area.Top, Math.Max(area.Top, area.Bottom - calendarPopup.Height));
+            calendarPopup.Location = new(left, top);
+            calendarPopup.Show(this);
+            _cfg.CalendarExpanded = true; _cfg.Save(); UpdateCalendarButton();
+        }
+        void HideCalendarPopup()
+        {
+            calendarPopup.Hide();
+            _cfg.CalendarExpanded = false; _cfg.Save(); UpdateCalendarButton();
+        }
+        calendarFold.Text = "收起";
+        calendarFold.Click += (_, _) => HideCalendarPopup();
+        calendarOpen.Click += (_, _) => { if (calendarPopup.Visible) HideCalendarPopup(); else ShowCalendarPopup(); };
+        calendarPopup.FormClosing += (_, e) =>
+        {
+            if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideCalendarPopup(); }
+        };
+        Shown += (_, _) => { UpdateCalendarButton(); if (_cfg.CalendarExpanded) ShowCalendarPopup(); };
+
         Put(this, _toggle, 636, 474, 138, 54); Put(this, _pick, 778, 474, 72, 54); Put(this, _memoButton, 854, 474, 86, 54); _toggle.Font = new Font(Theme.Font, 12.5f, FontStyle.Bold);
-        _detail.TextAlign = ContentAlignment.TopCenter; Put(this, _detail, 636, 534, 304, 66);
+        _detail.TextAlign = ContentAlignment.TopCenter; Put(this, _detail, 780, 84, 160, 150);
 
         // 署名與授權
         var foot = new FlowLayoutPanel { WrapContents = false, BackColor = Color.Transparent };
@@ -92,7 +147,83 @@ internal sealed class MainForm : Form
         Foot(Lbl("Made by", 9.5f, FontStyle.Regular, Theme.Ink)); Foot(Link("阿剛老師"), "https://kentxchang.blogspot.tw");
         Foot(Lbl("　", 9.5f, FontStyle.Regular, Theme.Ink)); Foot(Link("創用 CC BY-NC-SA 3.0 台灣"), "https://creativecommons.org/licenses/by-nc-sa/3.0/tw/");
         Foot(Lbl("：歡迎分享與改作，請標示作者、不作商業使用，並以相同方式分享。", 9.5f, FontStyle.Regular, Theme.Muted));
-        Put(this, foot, 26, 604, 908, 28);
+        Put(this, foot, 26, 650, 908, 28);
+        // 依可用寬度排列控制項。窄視窗允許捲動整個頁面。
+        var host = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Back };
+        foreach (var control in Controls.Cast<Control>().ToArray()) host.Controls.Add(control);
+        Controls.Add(host);
+        foot.WrapContents = true;
+        bool arranging = false;
+        void ArrangeMain()
+        {
+            if (arranging || host.ClientSize.Width < 100) return;
+            arranging = true;
+            try
+            {
+                float scale = DeviceDpi / 96f;
+                int S(int n) => (int)Math.Round(n * scale);
+                int clientWidth = host.ClientSize.Width;
+                int width = Math.Max(1, (int)Math.Floor(clientWidth / scale));
+                int inner = Math.Max(1, width - 24);
+                void Place(Control parent, Control c, int left, int top, int w, int h)
+                {
+                    var offset = parent == host ? host.AutoScrollPosition : Point.Empty;
+                    c.SetBounds(S(left) + offset.X, S(top) + offset.Y, S(w), S(h));
+                }
+                int Pack(Control? parent, (Control c, int w, int h)[] items, int left, int top, int available)
+                {
+                    int px = 0, py = 0, row = 0;
+                    foreach (var (c, desired, h) in items)
+                    {
+                        int w = Math.Min(desired, available);
+                        if (px > 0 && px + w > available) { px = 0; py += row + 6; row = 0; }
+                        if (parent != null) Place(parent, c, left + px, top + py, w, h);
+                        px += w + 6; row = Math.Max(row, h);
+                    }
+                    return py + row;
+                }
+                (Control c, int w, int h)[] header = [(appTitle, 126, 40), (subtitle, 250, 36), (_barButton, 114, 36), (help, 114, 36), (_pillCard, 150, 36)];
+                (Control c, int w, int h)[] weekHeader = [(weekTitle, 84, 34), (_range, 200, 34), (_syncButton, 100, 34), (_add, 122, 34)];
+                List<(Control c, int w, int h)> options = [(_split, 284, 36), (_roll, 276, 36), (allLabel, 40, 36)];
+                options.AddRange(zoomButtons.Select(b => ((Control)b, 66, 36)));
+                options.AddRange([(_pin, 100, 36), (_fold, 92, 36), (tidy, 94, 36), (transfer, 132, 36)]);
+                (Control c, int w, int h)[] actions = [(_toggle, 138, 44), (_pick, 72, 44), (_memoButton, 86, 44)];
+                int headerH = Pack(null, header, 0, 0, inner);
+                int weekHeadH = Pack(null, weekHeader, 0, 0, Math.Max(1, inner - 24));
+                int optionsH = Pack(null, options.ToArray(), 0, 0, Math.Max(1, inner - 24)) + 20;
+                int actionsH = Pack(null, actions, 0, 0, inner);
+                int detailH = inner < 650 ? 56 : 36;
+                int footH = inner < 650 ? 80 : inner < 900 ? 52 : 30;
+                int fixedH = 12 + headerH + 10 + 10 + optionsH + 10 + actionsH + 6 + detailH + 10 + 38 + 8 + footH + 12;
+                int minWeek = 8 + weekHeadH + 6 + 90 + 12;
+                int minTotal = fixedH + minWeek;
+                host.AutoScrollMinSize = new Size(0, S(minTotal));
+                int height = Math.Max(minTotal, (int)Math.Floor(host.ClientSize.Height / scale));
+                int weekH = height - fixedH;
+                int y = 12;
+                Pack(host, header, 12, y, inner); y += headerH + 10;
+                _pill.SetBounds(S(10), S(2), S(130), S(31));
+                Place(host, a, 12, y, inner, weekH);
+                Pack(a, weekHeader, 12, 8, inner - 24);
+                int listTop = 8 + weekHeadH + 6;
+                Place(a, _agenda, 12, listTop, inner - 24, Math.Max(1, weekH - listTop - 12));
+                y += weekH + 10;
+                Place(host, o, 12, y, inner, optionsH);
+                Pack(o, options.ToArray(), 12, 10, inner - 24); y += optionsH + 10;
+                Pack(host, actions, 12, y, inner); y += actionsH + 6;
+                Place(host, _detail, 12, y, inner, detailH); y += detailH + 10;
+                Place(host, calendarOpen, 12, y, inner, 38); y += 46;
+                Place(host, foot, 12, y, inner, footH);
+                if (host.ClientSize.Width != clientWidth && IsHandleCreated)
+                {
+                    // 捲軸出現或消失後，依新的可用寬度再排列。
+                    BeginInvoke(() => ArrangeMain());
+                }
+            }
+            finally { arranging = false; }
+        }
+        host.ClientSizeChanged += (_, _) => ArrangeMain();
+        Load += (_, _) => ArrangeMain();
         ResumeLayout(false); PerformLayout();
 
         _split.Index = _cfg.Split; _roll.Index = _cfg.Range; _pin.Checked = _cfg.DefaultPin; Startup.Refresh(); _startup.Checked = Startup.Enabled; _loading = false;

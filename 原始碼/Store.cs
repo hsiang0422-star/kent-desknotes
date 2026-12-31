@@ -8,6 +8,8 @@ namespace DeskNotes;
 /// <summary>每張便利貼自己的位置與外觀。</summary>
 internal sealed class NoteState
 {
+    public int? CustomWidth { get; set; }
+    public int? CustomViewHeight { get; set; }
     public int? X { get; set; }
     public int? Y { get; set; }
     public bool Placed { get; set; }          // 使用者自己拖曳過；沒有的話由程式排列
@@ -31,6 +33,7 @@ internal sealed class BarState
 
 internal sealed class Config
 {
+    public bool CalendarExpanded { get; set; } = false;
     public int Split { get; set; }                                     // 0 一天一張、1 一個活動一張、2 整週一張
     public int Range { get; set; }                                     // 0 今天起 7 天、1 週一到週日、2 週日到週六
     /// <summary>1.5 以前只有兩種範圍時的設定，讀進來就換成 Range。</summary>

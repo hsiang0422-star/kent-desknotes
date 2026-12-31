@@ -14,6 +14,19 @@ internal abstract class BareWindow : Window
     protected int W { get; private set; } = 240;
     protected int H { get; private set; } = 160;
     bool _drag; protected bool _moved; Point _from, _start;
+    [Flags] enum SizeEdge { None = 0, Left = 1, Right = 2, Top = 4, Bottom = 8 }
+    SizeEdge _edge;
+    int _startW, _startH;
+    protected virtual bool AllowSize => false;
+    protected virtual void SizeFromDrag(int w, int h) { }
+    protected virtual void SizeFinished() { }
+    SizeEdge EdgeAt(Point p)
+    {
+        if (!AllowSize) return SizeEdge.None;
+        const int margin = 8;
+        SizeEdge edge = p.X < margin ? SizeEdge.Left : p.X >= W - margin ? SizeEdge.Right : SizeEdge.None;
+        return edge | (p.Y < margin ? SizeEdge.Top : p.Y >= H - margin ? SizeEdge.Bottom : SizeEdge.None);
+    }
     protected override Type StyleKeyOverride => typeof(Window);
 
     protected BareWindow()
@@ -30,10 +43,26 @@ internal abstract class BareWindow : Window
             bool right = k.IsRightButtonPressed || (k.IsLeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control) && OperatingSystem.IsMacOS());
             if (right) { e.Handled = true; MouseRight(p); return; }
             if (!k.IsLeftButtonPressed) return;
+            _edge = EdgeAt(p);
+            if (_edge != SizeEdge.None)
+            {
+                _from = Global(e); _start = Spot; _startW = W; _startH = H;
+                e.Pointer.Capture(_face); e.Handled = true; return;
+            }
             MouseDown(p); _drag = true; _moved = false; _from = Global(e); _start = Spot; e.Pointer.Capture(_face);
         };
         _face.PointerMoved += (_, e) =>
         {
+            if (_edge != SizeEdge.None)
+            {
+                var now = Global(e); int dx = now.X - _from.X, dy = now.Y - _from.Y;
+                int w = _startW + (_edge.HasFlag(SizeEdge.Left) ? -dx : _edge.HasFlag(SizeEdge.Right) ? dx : 0);
+                int h = _startH + (_edge.HasFlag(SizeEdge.Top) ? -dy : _edge.HasFlag(SizeEdge.Bottom) ? dy : 0);
+                SizeFromDrag(w, h);
+                Spot = new(_edge.HasFlag(SizeEdge.Left) ? _start.X + _startW - W : _start.X,
+                    _edge.HasFlag(SizeEdge.Top) ? _start.Y + _startH - H : _start.Y);
+                return;
+            }
             if (_drag)
             {
                 var now = Global(e); int dx = now.X - _from.X, dy = now.Y - _from.Y;
@@ -44,11 +73,12 @@ internal abstract class BareWindow : Window
         };
         _face.PointerReleased += (_, e) =>
         {
+            if (_edge != SizeEdge.None) { _edge = SizeEdge.None; e.Pointer.Capture(null); SizeFinished(); return; }
             if (!_drag) return;
             _drag = false; bool moved = _moved; _moved = false; e.Pointer.Capture(null);
             if (moved) Dropped(); else MouseClick(Surface.At(e, _face));
         };
-        _face.PointerCaptureLost += (_, _) => { if (!_drag) return; _drag = false; if (_moved) { _moved = false; Dropped(); } };
+        _face.PointerCaptureLost += (_, _) => { if (_edge != SizeEdge.None) { _edge = SizeEdge.None; SizeFinished(); } if (!_drag) return; _drag = false; if (_moved) { _moved = false; Dropped(); } };
         _face.PointerExited += (_, _) => { if (!_drag) MouseMove(new(-1, -1)); };
         _face.PointerWheelChanged += (_, e) => { MouseWheel(e.Delta.Y); e.Handled = true; };
         PositionChanged += (_, e) => _spot = new(e.Point.X, e.Point.Y);
@@ -122,6 +152,14 @@ internal abstract class DeskNote : BareWindow
     // ── 每一種便利貼自己的部分 ─────────────────────
 
     protected virtual int WidthUnits => 280;
+    protected override bool AllowSize => _content.Key == "week" && !_state.Folded;
+    protected override void SizeFromDrag(int w, int h)
+    {
+        _state.CustomWidth = Math.Clamp((int)Math.Round(w / K), 220, 2000);
+        _state.CustomViewHeight = Math.Clamp((int)Math.Round((h - HeaderH) / K), MinView, 2000);
+        Relayout();
+    }
+    protected override void SizeFinished() { KeepVisible(); SavePosition(); }
     protected virtual int MaxView => 280;
     protected virtual int MinView => 84;
     protected virtual Color Paper => Mix(Fill, Color.White, .3f);
@@ -154,7 +192,8 @@ internal abstract class DeskNote : BareWindow
     public virtual void Relayout()
     {
         _full = Body(Graphics.Measure, false);
-        _view = Math.Clamp(_full, S(MinView), S(MaxView));
+        _view = _content.Key == "week" && _state.CustomViewHeight is int h
+            ? S(Math.Clamp(h, MinView, 2000)) : Math.Clamp(_full, S(MinView), S(MaxView));
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _full - _view));
         Resize(S(WidthUnits), HeaderH + (_state.Folded ? 0 : _view));
         Repaint();
@@ -262,6 +301,11 @@ internal abstract class DeskNote : BareWindow
         void Line() => items.Add(new Separator());
         MenuHead((t, a) => Item(t, a), Line, Hit(p));
         Line();
+        if (_content.Key == "week") Item("重設整週視窗大小", () =>
+        {
+            _state.CustomWidth = null; _state.CustomViewHeight = null;
+            Relayout(); KeepVisible(); SavePosition();
+        });
         Item("固定在最上層", () => { SetPin(!_state.Pin); StateChanged?.Invoke(); }, _state.Pin);
         Item("收合", () => { SetFolded(!_state.Folded); StateChanged?.Invoke(); }, _state.Folded);
         foreach (int z in new[] { 50, 100, 150 }) Item($"大小 {z}%", () => { SetZoom(z); StateChanged?.Invoke(); }, _state.Zoom == z);

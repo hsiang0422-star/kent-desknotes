@@ -8,7 +8,7 @@ using Avalonia.Threading;
 
 namespace DeskNotes;
 
-internal sealed class MainForm : Window
+internal sealed partial class MainForm : Window
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
@@ -41,48 +41,132 @@ internal sealed class MainForm : Window
         Title = Program.Name; Width = 960; Height = 640; CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Look.Brush(Look.Back); Foreground = Look.Brush(Look.Ink); FontFamily = Look.Family;
         Icon = new WindowIcon(App.Asset("icon.png"));
-        var root = new Canvas(); Content = root;
-
-        Make.Put(root, Make.Label(Program.Name, 16, Look.Ink, true), 24, 14, 126, 40);
-        Make.Put(root, Make.Label("把行事曆和待辦貼在桌面上", 9.5, Look.Muted), 154, 18, 304, 36);
-        var help = Make.Put(root, new PillButton { Text = "使用說明", FillColor = Look.Of(5) }, 590, 16, 114, 36); help.Click += (_, _) => ShowHelp();
-        Make.Put(root, _barButton, 468, 16, 114, 36); _barButton.Click += (_, _) => SetBar(!_cfg.Bar);
-        Make.Put(root, _pillCard, 716, 16, 220, 36); _pill.Align = TextAlignment.Center; Make.Put(_pillCard.Body, _pill, 12, 0, 196, 36);
-
-        var a = Make.Put(root, new Card(), 20, 64, 600, 396).Body;
-        Make.Put(a, Make.Label("最近一週", 12, Look.Ink, true), 20, 10, 84, 34); Make.Put(a, _range, 106, 11, 200, 34);
-        Make.Put(a, _syncButton, 354, 10, 100, 34); Make.Put(a, _add, 460, 10, 122, 34);
-        Make.Put(a, _agenda, 20, 54, 566, 328);
-
-        var o = Make.Put(root, new Card(), 20, 474, 600, 118).Body;
-        Make.Put(o, _split, 16, 14, 284, 36); Make.Put(o, _roll, 308, 14, 276, 36);
-        Make.Put(o, Make.Label("全部", 10, Look.Muted), 20, 66, 40, 36);
-        int x = 60;
-        foreach (int z in new[] { 50, 100, 150 }) { var b = new PillButton { Text = z + "%", FillColor = Look.Of(z / 50 + 1) }; b.Click += (_, _) => All(n => n.SetZoom(z), () => _cfg.DefaultZoom = z, n => n.Zoom = z); Make.Put(o, b, x, 66, 66, 36); x += 72; }
-        Make.Put(o, _pin, 286, 66, 100, 36); Make.Put(o, _fold, 392, 66, 92, 36);
-        var tidy = Make.Put(o, new PillButton { Text = "排列整齊", FillColor = Look.Of(6) }, 490, 66, 94, 36); tidy.Click += (_, _) => Tidy();
-
-        var r = Make.Put(root, new Card(), 636, 64, 304, 396).Body;
+        MinWidth = 480; MinHeight = 420; CanResize = true;
+        var root = new Canvas();
+        var scroll = new ScrollViewer { Content = root,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        Content = scroll;
+        static void Place(Control c, double x, double y, double w, double h)
+        {
+            Canvas.SetLeft(c, x); Canvas.SetTop(c, y); c.Width = w; c.Height = h;
+        }
+        static int Pack((Control c, int w, int h)[] items, int left, int top, int width, bool place)
+        {
+            int x = 0, y = 0, row = 0;
+            foreach (var (c, desired, h) in items)
+            {
+                int w = Math.Min(desired, width);
+                if (x > 0 && x + w > width) { x = 0; y += row + 6; row = 0; }
+                if (place) Place(c, left + x, top + y, w, h);
+                x += w + 6; row = Math.Max(row, h);
+            }
+            return y + row;
+        }
+        var title = Make.Put(root, Make.Label(Program.Name, 16, Look.Ink, true), 0, 0, 126, 40);
+        var subtitle = Make.Put(root, Make.Label("查看與管理桌面行事曆", 9.5, Look.Muted), 0, 0, 220, 36);
+        var help = Make.Put(root, new PillButton { Text = "使用說明", FillColor = Look.Of(5) }, 0, 0, 114, 36);
+        help.Click += (_, _) => ShowHelp();
+        Make.Put(root, _barButton, 0, 0, 114, 36); _barButton.Click += (_, _) => SetBar(!_cfg.Bar);
+        _pill.Align = TextAlignment.Center; Make.Put(_pillCard.Body, _pill, 8, 0, 130, 36);
+        Make.Put(root, _pillCard, 0, 0, 150, 36);
+        var week = Make.Put(root, new Card(), 0, 0, 600, 396);
+        var weekTitle = Make.Put(week.Body, Make.Label("最近一週", 12, Look.Ink, true), 0, 0, 84, 34);
+        Make.Put(week.Body, _range, 0, 0, 200, 34);
+        Make.Put(week.Body, _syncButton, 0, 0, 100, 34);
+        Make.Put(week.Body, _add, 0, 0, 122, 34);
+        Make.Put(week.Body, _agenda, 0, 0, 500, 300);
+        var options = Make.Put(root, new Card(), 0, 0, 600, 118);
+        Make.Put(options.Body, _split, 0, 0, 284, 36);
+        Make.Put(options.Body, _roll, 0, 0, 276, 36);
+        var allLabel = Make.Put(options.Body, Make.Label("全部", 10, Look.Muted), 0, 0, 40, 36);
+        List<PillButton> zoomButtons = [];
+        foreach (int z in new[] { 50, 100, 150 })
+        {
+            var b = Make.Put(options.Body, new PillButton { Text = z + "%", FillColor = Look.Of(z / 50 + 1) }, 0, 0, 66, 36);
+            zoomButtons.Add(b);
+            b.Click += (_, _) => All(n => n.SetZoom(z), () => _cfg.DefaultZoom = z, n => n.Zoom = z);
+        }
+        Make.Put(options.Body, _pin, 0, 0, 100, 36); Make.Put(options.Body, _fold, 0, 0, 92, 36);
+        var tidy = Make.Put(options.Body, new PillButton { Text = "排列整理", FillColor = Look.Of(6) }, 0, 0, 94, 36);
+        tidy.Click += (_, _) => Tidy();
+        var transfer = Make.Put(options.Body, new PillButton { Text = "設定匯入／匯出", FillColor = Look.Of(6) }, 0, 0, 132, 36);
+        transfer.Click += (_, _) => SettingsMenu(transfer);
+        var popupCanvas = new Canvas { Width = 320, Height = 412 };
+        var popup = new Window { Title = "Google 行事曆設定", Width = 320, Height = 412, CanResize = false,
+            Content = popupCanvas, Background = Look.Brush(Look.Back), Foreground = Look.Brush(Look.Ink),
+            FontFamily = Look.Family, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var r = Make.Put(popupCanvas, new Card(), 8, 8, 304, 396).Body;
         Make.Put(r, Make.Label("Google 行事曆", 12, Look.Ink, true), 20, 10, 200, 34);
+        var closeCalendar = Make.Put(r, new PillButton { Text = "收合", FillColor = Look.Mint }, 238, 10, 56, 34);
         Make.Put(r, _account, 20, 44, 264, 40);
         Make.Put(r, _connect, 20, 90, 130, 38); Make.Put(r, _demoButton, 156, 90, 128, 38);
         Make.Put(r, new Border { Background = Look.Brush(Look.Line) }, 20, 142, 264, 1);
         Make.Put(r, Make.Label("要顯示的行事曆", 10, Look.Ink, true), 20, 150, 200, 30);
         Make.Put(r, _calList, 16, 182, 276, 154);
-        Make.Put(r, new Border { Background = Look.Brush(Look.Line) }, 20, 344, 264, 1); Make.Put(r, _startup, 20, 350, 264, 36);
-
-        Make.Put(root, _toggle, 636, 474, 138, 54); Make.Put(root, _pick, 778, 474, 72, 54); Make.Put(root, _memoButton, 854, 474, 86, 54); _toggle.FontSize = Make.Pt(12.5); _toggle.FontWeight = FontWeight.SemiBold; _toggle.FontFamily = Look.BoldFamily;
-        _pick.Padding = _memoButton.Padding = new(4, 0);
-        _detail.Top = true; _detail.Align = TextAlignment.Center; Make.Put(root, _detail, 636, 534, 304, 66);
-
-        // 署名與授權
+        Make.Put(r, new Border { Background = Look.Brush(Look.Line) }, 20, 344, 264, 1);
+        Make.Put(r, _startup, 20, 350, 264, 36);
+        var calendarOpen = Make.Put(root, new PillButton { Text = "Google 行事曆　開啟設定", FillColor = Look.Mint }, 0, 0, 400, 38);
+        void HideCalendar() { popup.Hide(); _cfg.CalendarExpanded = false; _cfg.Save(); calendarOpen.Text = "Google 行事曆　開啟設定"; }
+        void OpenCalendar()
+        {
+            if (!popup.IsVisible) popup.Show(this);
+            popup.Activate(); _cfg.CalendarExpanded = true; _cfg.Save(); calendarOpen.Text = "Google 行事曆　收合設定";
+        }
+        closeCalendar.Click += (_, _) => HideCalendar();
+        popup.Closing += (_, e) => { if (e.CloseReason == WindowCloseReason.WindowClosing) { e.Cancel = true; HideCalendar(); } };
+        calendarOpen.Click += (_, _) => { if (popup.IsVisible) HideCalendar(); else OpenCalendar(); };
+        Opened += (_, _) => { if (_cfg.CalendarExpanded) OpenCalendar(); };
+        Closing += (_, _) => { if (popup.IsVisible) popup.Hide(); };
+        Make.Put(root, _toggle, 0, 0, 138, 44);
+        Make.Put(root, _pick, 0, 0, 72, 44); Make.Put(root, _memoButton, 0, 0, 86, 44);
+        _toggle.FontSize = Make.Pt(12.5); _toggle.FontWeight = FontWeight.SemiBold; _toggle.FontFamily = Look.BoldFamily;
+        _detail.Top = true; _detail.Align = TextAlignment.Center; Make.Put(root, _detail, 0, 0, 400, 36);
         var foot = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         double fs = Make.Pt(9.5);
         foot.Children.Add(Make.Label("Made by", 9.5, Look.Ink)); foot.Children.Add(new LinkButton("阿剛老師", "https://kentxchang.blogspot.tw") { FontSize = fs });
-        foot.Children.Add(new LinkButton("創用 CC BY-NC-SA 3.0 台灣", "https://creativecommons.org/licenses/by-nc-sa/3.0/tw/") { FontSize = fs, Margin = new(12, 0, 0, 0) });
-        foot.Children.Add(Make.Label("歡迎分享與改作，請標示作者、不作商業使用，並以相同方式分享。", 9.5, Look.Muted));
-        Make.Put(root, foot, 26, 602, 908, 28);
-
+        foot.Children.Add(new LinkButton("創用 CC BY-NC-SA 3.0 台灣", "https://creativecommons.org/licenses/by-nc-sa/3.0/tw/") { FontSize = fs });
+        foot.Children.Add(Make.Label("歡迎分享與改作，請標註作者並以相同方式分享。", 9.5, Look.Muted));
+        Make.Put(root, foot, 12, 0, 800, 30);
+        bool arranging = false;
+        void Arrange()
+        {
+            if (arranging) return;
+            double vw = scroll.Viewport.Width > 0 ? scroll.Viewport.Width : Bounds.Width;
+            double vh = scroll.Viewport.Height > 0 ? scroll.Viewport.Height : Bounds.Height;
+            if (vw < 100 || vh < 100) return;
+            arranging = true;
+            try
+            {
+                int width = (int)Math.Floor(vw), inner = Math.Max(1, width - 24), card = Math.Max(1, inner - 24);
+                (Control, int, int)[] header = [(title,126,40),(subtitle,220,36),(_barButton,114,36),(help,114,36),(_pillCard,150,36)];
+                (Control, int, int)[] wh = [(weekTitle,84,34),(_range,200,34),(_syncButton,100,34),(_add,122,34)];
+                List<(Control, int, int)> opt = [(_split,284,36),(_roll,276,36),(allLabel,40,36)];
+                opt.AddRange(zoomButtons.Select(b => ((Control)b,66,36)));
+                opt.AddRange([(_pin,100,36),(_fold,92,36),(tidy,94,36),(transfer,132,36)]);
+                (Control, int, int)[] actions = [(_toggle,138,44),(_pick,72,44),(_memoButton,86,44)];
+                int hh = Pack(header,0,0,inner,false), whh = Pack(wh,0,0,card,false);
+                int oh = Pack(opt.ToArray(),0,0,card,false) + 20, ah = Pack(actions,0,0,inner,false);
+                int dh = inner < 650 ? 56 : 36, fh = inner < 650 ? 75 : 36;
+                int fixedH = 12 + hh + 10 + 10 + oh + 10 + ah + 6 + dh + 10 + 38 + 8 + fh + 12;
+                int minWeek = 8 + whh + 6 + 90 + 12;
+                int height = Math.Max((int)vh, fixedH + minWeek), weekH = height - fixedH;
+                root.Width = width; root.Height = height;
+                int y = 12;
+                Pack(header,12,y,inner,true); y += hh + 10;
+                Place(week,12,y,inner,weekH); Pack(wh,12,8,card,true);
+                int listTop = 8 + whh + 6; Place(_agenda,12,listTop,card,Math.Max(1,weekH-listTop-12));
+                y += weekH + 10; Place(options,12,y,inner,oh); Pack(opt.ToArray(),12,10,card,true); y += oh + 10;
+                Pack(actions,12,y,inner,true); y += ah + 6;
+                Place(_detail,12,y,inner,dh); y += dh + 10;
+                Place(calendarOpen,12,y,inner,38); y += 46;
+                Place(foot,12,y,inner,fh);
+            }
+            finally { arranging = false; }
+        }
+        scroll.PropertyChanged += (_, e) => { if (e.Property == ScrollViewer.ViewportProperty) Dispatcher.UIThread.Post(Arrange); };
+        SizeChanged += (_, _) => Dispatcher.UIThread.Post(Arrange);
+        Opened += (_, _) => Dispatcher.UIThread.Post(Arrange);
         _split.Index = _cfg.Split; _roll.Index = _cfg.Range; _pin.On = _cfg.DefaultPin; Mac.RefreshStartup(); _startup.On = Mac.Startup; _loading = false;
         _split.Changed += () => { _cfg.Split = _split.Index; _cfg.Save(); Render(); };
         _roll.Changed += () => { _cfg.Range = _roll.Index; _cfg.Save(); Render(); _ = SyncAsync(); };

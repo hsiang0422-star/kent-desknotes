@@ -1,3 +1,4 @@
+> **Windows / Mac 更新版**：請從 [GitHub Releases](https://github.com/hsiang0422-star/kent-desknotes/releases) 下載最新安裝檔。主目錄與 Mac 資料夾內原有的壓縮檔為舊版。功能與設定搬移方式請見 [跨平台安裝與設定](跨平台安裝與設定.md)。
 # 剛好桌面貼
 
 **把行事曆和待辦貼在桌面上，抬頭就看得到。**
